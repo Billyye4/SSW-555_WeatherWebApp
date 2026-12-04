@@ -20,10 +20,13 @@
           <span>Weather</span>
         </h1>
 
-        <form id="search" class="search" role="search">
+        <form id="search" class="search" role="search" novalidate>
           <svg class="search-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/></svg>
-          <input name="city" placeholder="Search city" aria-label="City" autocomplete="off" required>
-          <button>Search</button>
+          <input name="city" placeholder="Search city" aria-label="City" autocomplete="off"
+            role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="search-suggestions">
+          <ul id="search-suggestions" class="suggestions" role="listbox" aria-label="Matching cities" hidden></ul>
+          <button type="button" class="locate-button" data-action="locate" aria-label="Use my location" title="Use my location">📍</button>
+          <button type="submit">Search</button>
         </form>
 
         <fieldset id="unit-toggle" class="segmented">
@@ -32,6 +35,13 @@
           <label title="Celsius"><input type="radio" name="unit" value="C"><span>°C</span></label>
         </fieldset>
       </div>
+
+      <p id="search-error" class="error-alert" role="alert" hidden></p>
+
+      <nav id="other-matches" class="other-matches" aria-label="Other matching places" hidden>
+        <span class="other-matches-label">Did you mean:</span>
+        <ul data-field="list"></ul>
+      </nav>
 
       <section id="favorites" class="favorites" aria-labelledby="favorites-title">
         <h2 id="favorites-title" class="favorites-title">Saved</h2>

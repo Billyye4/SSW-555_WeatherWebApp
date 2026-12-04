@@ -63,6 +63,7 @@ a { color: var(--link); }
 .brand-icon { width: 30px; height: 30px; }
 
 .search {
+  position: relative;
   display: flex;
   flex: 1 1 100%;
   order: 3;
@@ -98,6 +99,52 @@ a { color: var(--link); }
   background: var(--brand);
   color: #fff;
   font-weight: 600;
+}
+
+button:disabled { opacity: 0.6; cursor: progress; }
+
+/* US-05 search: suggestions, "use my location", error alert, other matches */
+.search .locate-button { padding: 0 8px; background: none; color: var(--text); font-weight: 400; }
+
+.suggestions {
+  position: absolute;
+  top: calc(100% + 4px);
+  left: 0;
+  right: 0;
+  z-index: 10;
+  margin: 0;
+  padding: 4px 0;
+  list-style: none;
+  background: #fff;
+  color: var(--text);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  box-shadow: 0 6px 16px rgb(0 0 0 / 0.16);
+}
+.suggestions li { padding: 7px 12px; cursor: pointer; }
+.suggestions li:hover, .suggestions li[aria-selected="true"] { background: var(--now); }
+.suggestion-where { color: var(--text-2); font-size: 0.9rem; }
+
+.error-alert {
+  padding: 8px 12px;
+  background: #fdf3f3;
+  color: #8a1f1f;
+  border: 1px solid #f0c4c4;
+  border-left: 4px solid #d03b3b;
+  border-radius: 8px;
+}
+.error-alert[data-kind="notice"] { background: #eef4fb; color: #1d3f72; border-color: #c8d8ee; border-left-color: #2563eb; }
+
+.other-matches { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; font-size: 0.9rem; }
+.other-matches-label { color: rgb(255 255 255 / 0.8); }
+.other-matches ul { display: contents; }
+.other-matches li { list-style: none; }
+.other-matches button {
+  padding: 3px 10px;
+  border: 0;
+  border-radius: 999px;
+  background: rgb(255 255 255 / 0.12);
+  font-size: 0.875rem;
 }
 
 .segmented {
