@@ -12,13 +12,36 @@ SSW 555 Scrum group project: a weather forecast web app.
 
 ## Run locally
 
-Requires [Node.js](https://nodejs.org/) 18 or newer.
+You need [Node.js](https://nodejs.org/) 18 or newer, which includes `npm`. Check your version with `node --version`.
 
-```bash
-npm start
-```
+1. Get the code:
 
-Then open http://localhost:3000. You can't open `index.html` directly, because browsers block JS modules loaded from `file://`.
+   ```bash
+   git clone https://github.com/Billyye4/SSW-555_WeatherWebApp.git
+   cd SSW-555_WeatherWebApp
+   ```
+
+2. Start the app:
+
+   ```bash
+   npm start
+   ```
+
+   You don't need `npm install`, because the app has no dependencies. The first run downloads the small [`serve`](https://www.npmjs.com/package/serve) web server, so it needs an internet connection.
+
+3. Open http://localhost:3000 in your browser.
+
+4. When the browser asks for your location, allow it to see your local weather. If you block it, the app shows Hoboken, NJ, and you can search for any city.
+
+5. To stop the server, press `Ctrl+C` in the terminal.
+
+You can't open `index.html` directly, because browsers block JS modules loaded from `file://`. The app must be served over `http://`.
+
+### Troubleshooting
+
+- **Port 3000 is already in use.** Run `npx --yes serve . -l 3001` and open http://localhost:3001 instead.
+- **No Node.js.** Any static web server works. For example, with Python 3: `python -m http.server 3000`, then open http://localhost:3000.
+- **No weather appears.** The app gets its data from Open-Meteo and the National Weather Service, so it needs an internet connection.
 
 ## Test
 
