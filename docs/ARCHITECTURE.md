@@ -421,7 +421,7 @@ Views get callbacks (`onSearch`, `onChange`, …) from `App`, and never call ser
 | `HistoryView` | `#history` | `report.history()`, `report.trendVsLastWeek()`, `unit` | — | US-10 |
 | `SunView` | `#sun` | `report.sunTimesOn()`, `report.daylightRemainingMinutes()` | — | US-12 |
 | `PollenView` | `#pollen` | `PollenReport \| null` | — | US-11 |
-| `AlertBanner` | `#alerts` | `[{ location, alerts, isCurrent }]`: the current location first, then each saved one | `onSelectLocation(location)` | US-07 |
+| `AlertBanner` | `#alerts` | `[{ location, alerts, isCurrent }]`: the current location first, then each saved one. The current one's `alerts` is `undefined` while checking and `null` if the check failed. While a place is on screen the card stays visible and says "Checking for alerts…", "No active alerts for <place>.", or "Couldn't check…" (`AlertBanner.summary()`). | `onSelectLocation(location)` | US-07 |
 
 #### `AlertNotifier` (`src/ui/AlertNotifier.js`, US-07)
 Browser notifications for new alerts on saved locations. They only work while the app is open in a tab, since there's no backend to push them.

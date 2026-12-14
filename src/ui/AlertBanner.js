@@ -1,21 +1,40 @@
 // Active alerts for the location on screen and every saved location (US-07, #20).
+// While a place is on screen the card stays visible, so "no alerts" is stated, not just implied.
 export class AlertBanner {
   #root;
+  #summary;
   #list;
   #onSelectLocation;
 
   constructor(rootEl, { onSelectLocation }) {
     this.#root = rootEl;
+    this.#summary = rootEl.querySelector('[data-field="summary"]');
     this.#list = rootEl.querySelector('[data-field="list"]');
     this.#onSelectLocation = onSelectLocation;
   }
 
-  // entries: [{ location, alerts, isCurrent }]
+  // The line about the place on screen, or null when its alerts are listed instead.
+  // `alerts` is undefined while checking, null if the check failed, or an Alert[].
+  static summary(location, alerts) {
+    if (alerts === undefined) return { kind: 'checking', text: `Checking for alerts in ${location.name}…` };
+    if (alerts === null) return { kind: 'failed', text: `Couldn't check for alerts in ${location.name} right now.` };
+    if (!alerts.length) return { kind: 'clear', text: `✓ No active alerts for ${location.name}.` };
+    return null;
+  }
+
+  // entries: [{ location, alerts, isCurrent }]; only the current entry's alerts can be undefined or null.
   render(entries) {
     const items = entries.flatMap(({ location, alerts, isCurrent }) =>
-      alerts.map((alert) => this.#item(alert, location, isCurrent)));
+      (alerts ?? []).map((alert) => this.#item(alert, location, isCurrent)));
     this.#list.replaceChildren(...items);
-    this.#root.hidden = items.length === 0;
+
+    const current = entries.find((entry) => entry.isCurrent);
+    const summary = current ? AlertBanner.summary(current.location, current.alerts) : null;
+    this.#summary.hidden = !summary;
+    this.#summary.textContent = summary?.text ?? '';
+    this.#summary.dataset.kind = summary?.kind ?? '';
+
+    this.#root.hidden = !current && items.length === 0;
   }
 
   #item(alert, location, isCurrent) {

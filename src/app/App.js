@@ -18,7 +18,7 @@ export class App {
   #unit = 'F';
   #location = null;
   #report = null;
-  #currentAlerts = [];
+  #currentAlerts; // Alert[], null if the check failed, or undefined while it runs
   #favoriteAlerts = new Map();
   #pollen; // PollenReport, null where there's no data, or undefined while it loads
   #matches = []; // US-05: every place the last search matched
@@ -139,7 +139,7 @@ export class App {
       if (loadId !== this.#loadId) return false;
       this.#location = location;
       this.#report = report;
-      this.#currentAlerts = [];
+      this.#currentAlerts = undefined;
       this.#pollen = undefined;
       this.#render();
       this.#renderFavorites();
@@ -156,7 +156,7 @@ export class App {
     // Alerts and pollen (US-11) load after the weather so they never hold it up.
     // If pollen fails, its card says the data isn't available.
     const [alerts, pollen] = await Promise.all([
-      this.#alerts.getAlerts(location, this.#report).catch(() => []),
+      this.#alerts.getAlerts(location, this.#report).catch(() => null),
       this.#airQuality.getPollen(location).catch(() => null),
     ]);
     // The weather is on screen either way, so report success even if a newer load took over.
