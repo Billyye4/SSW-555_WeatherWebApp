@@ -2,6 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { HttpClient } from './HttpClient.js';
 import { GeocodingService } from './GeocodingService.js';
+import { Location } from '../models/Location.js';
 
 const geocoding = new GeocodingService(new HttpClient());
 const respond = (t, results) => {
@@ -80,4 +81,45 @@ test('searchMany still returns at most `count` places when narrowing', async (t)
 test('searchMany lists places with the same id once', async (t) => {
   respond(t, [portlandOR, { ...portlandOR, name: 'Portland (duplicate)', latitude: 45.521 }]);
   assert.equal((await geocoding.searchMany('Portland')).length, 1);
+});
+
+// US-04: naming the place the browser found.
+const here = new Location({ name: 'Your location', latitude: 40.7440, longitude: -74.0324 });
+const reverse = (t, body) => {
+  const urls = [];
+  t.mock.method(globalThis, 'fetch', async (url) => { urls.push(url); return { ok: true, json: async () => body }; });
+  return urls;
+};
+
+test('nameFor fills in the city, region, and country and keeps the exact coordinates', async (t) => {
+  const urls = reverse(t, { city: 'Hoboken', locality: 'Hoboken', principalSubdivision: 'New Jersey', countryName: 'United States of America (the)', countryCode: 'US' });
+  const named = await geocoding.nameFor(here);
+  assert.equal(named.label(), 'Hoboken, New Jersey, United States');
+  assert.equal(named.countryCode, 'US');
+  assert.equal(named.latitude, 40.7440);
+  assert.equal(named.longitude, -74.0324);
+  assert.match(urls[0], /reverse-geocode-client\?latitude=40\.744&longitude=-74\.0324&localityLanguage=en/);
+});
+
+test('nameFor uses the locality when there is no city, and short country names', async (t) => {
+  reverse(t, { city: '', locality: 'Hanover', principalSubdivision: 'England', countryName: 'United Kingdom of Great Britain and Northern Ireland (the)', countryCode: 'GB' });
+  assert.equal((await geocoding.nameFor(here)).label(), 'Hanover, England, United Kingdom');
+});
+
+test('nameFor keeps "Your location" when the lookup finds no name', async (t) => {
+  reverse(t, { city: '', locality: '', countryCode: '' });
+  assert.equal(await geocoding.nameFor(here), here);
+});
+
+test('nameFor keeps "Your location" when the lookup fails', async (t) => {
+  t.mock.method(globalThis, 'fetch', async () => { throw new TypeError('Failed to fetch'); });
+  assert.equal(await geocoding.nameFor(here), here);
+  t.mock.method(globalThis, 'fetch', async () => ({ ok: false, status: 500 }));
+  assert.equal(await geocoding.nameFor(here), here);
+});
+
+test('nameFor gives up on a slow lookup so the weather is not held up', async (t) => {
+  t.mock.method(globalThis, 'fetch', () => new Promise(() => {}));
+  const quick = new GeocodingService(new HttpClient(), { nameTimeoutMs: 20 });
+  assert.equal(await quick.nameFor(here), here);
 });

@@ -13,8 +13,8 @@ export class LocationService {
     this.#geolocation = geolocation;
   }
 
-  // Resolves to a Location named "Your location" (Open-Meteo has no reverse geocoding, and the
-  // country is unknown). Rejects with an Error whose message a user can read and whose `code`
+  // Resolves to a Location named "Your location" with no country; GeocodingService.nameFor
+  // looks up the city. Rejects with an Error whose message a user can read and whose `code`
   // is 'denied', 'unavailable', 'timeout', or 'unsupported'.
   getCurrentPosition() {
     return new Promise((resolve, reject) => {

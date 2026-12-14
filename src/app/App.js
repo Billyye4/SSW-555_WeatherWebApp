@@ -56,9 +56,18 @@ export class App {
   // straight away without asking again (#11); otherwise ask the browser (#9), and fall back to
   // the default location with a notice if that fails (#10).
   async #loadStartLocation() {
-    const saved = this.#prefs.getLastLocation();
-    if (saved) await this.loadLocation(saved);
-    else await this.useMyLocation({ fallbackToDefault: true });
+    let saved = this.#prefs.getLastLocation();
+    if (!saved) {
+      await this.useMyLocation({ fallbackToDefault: true });
+      return;
+    }
+    // No country means it was saved as "Your location", before names were looked up or when the
+    // lookup failed, so try to name it again.
+    if (!saved.country) {
+      saved = await this.#geocoding.nameFor(saved);
+      this.#prefs.setLastLocation(saved);
+    }
+    await this.loadLocation(saved);
   }
 
   // US-04: the "Use my location" button, and the first visit.
@@ -84,6 +93,8 @@ export class App {
       }
       return;
     }
+    if (loadId !== this.#loadId) return;
+    here = await this.#geocoding.nameFor(here);
     if (loadId !== this.#loadId) return;
     this.#prefs.setLastLocation(here);
     await this.loadLocation(here);
