@@ -481,6 +481,10 @@ summary { color: var(--link); font-size: 0.9rem; cursor: pointer; }
 
 /* ---------- Alerts (US-07) ---------- */
 
+.alert-summary { margin: 0; color: var(--text-2); font-size: 0.95rem; }
+.alert-summary[data-kind='clear'] { color: #1e7a3c; font-weight: 600; }
+.alert-summary[data-kind='failed'] { color: #8a5a00; }
+.alert-summary:not([hidden]) + .alert-list:not(:empty) { margin-top: 10px; }
 .alert-list { display: grid; gap: 10px; margin: 0; padding: 0; list-style: none; }
 .alert { padding: 12px 14px; border-left: 4px solid #8a94a3; border-radius: 8px; background: #f6f8fb; }
 .alert p { margin-top: 6px; }

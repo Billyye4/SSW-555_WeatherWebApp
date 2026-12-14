@@ -18,7 +18,7 @@ export class App {
   #unit = 'F';
   #location = null;
   #report = null;
-  #currentAlerts = [];
+  #currentAlerts; // Alert[], null if the check failed, or undefined while it runs
   #favoriteAlerts = new Map();
   #pollen; // PollenReport, null where there's no data, or undefined while it loads
   #matches = []; // US-05: every place the last search matched
@@ -56,9 +56,18 @@ export class App {
   // straight away without asking again (#11); otherwise ask the browser (#9), and fall back to
   // the default location with a notice if that fails (#10).
   async #loadStartLocation() {
-    const saved = this.#prefs.getLastLocation();
-    if (saved) await this.loadLocation(saved);
-    else await this.useMyLocation({ fallbackToDefault: true });
+    let saved = this.#prefs.getLastLocation();
+    if (!saved) {
+      await this.useMyLocation({ fallbackToDefault: true });
+      return;
+    }
+    // No country means it was saved as "Your location", before names were looked up or when the
+    // lookup failed, so try to name it again.
+    if (!saved.country) {
+      saved = await this.#geocoding.nameFor(saved);
+      this.#prefs.setLastLocation(saved);
+    }
+    await this.loadLocation(saved);
   }
 
   // US-04: the "Use my location" button, and the first visit.
@@ -84,6 +93,8 @@ export class App {
       }
       return;
     }
+    if (loadId !== this.#loadId) return;
+    here = await this.#geocoding.nameFor(here);
     if (loadId !== this.#loadId) return;
     this.#prefs.setLastLocation(here);
     await this.loadLocation(here);
@@ -128,7 +139,7 @@ export class App {
       if (loadId !== this.#loadId) return false;
       this.#location = location;
       this.#report = report;
-      this.#currentAlerts = [];
+      this.#currentAlerts = undefined;
       this.#pollen = undefined;
       this.#render();
       this.#renderFavorites();
@@ -145,7 +156,7 @@ export class App {
     // Alerts and pollen (US-11) load after the weather so they never hold it up.
     // If pollen fails, its card says the data isn't available.
     const [alerts, pollen] = await Promise.all([
-      this.#alerts.getAlerts(location, this.#report).catch(() => []),
+      this.#alerts.getAlerts(location, this.#report).catch(() => null),
       this.#airQuality.getPollen(location).catch(() => null),
     ]);
     // The weather is on screen either way, so report success even if a newer load took over.

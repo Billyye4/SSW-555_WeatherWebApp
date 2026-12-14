@@ -1,17 +1,58 @@
 import { Location } from '../models/Location.js';
 
-// Turns a city name into Locations (US-05).
+const countryNames = new Intl.DisplayNames(['en'], { type: 'region' });
+
+// Turns a city name into Locations (US-05), and coordinates into a city name (US-04).
 export class GeocodingService {
   static MAX_RESULTS = 5;
+  static NAME_TIMEOUT_MS = 4000;
   #http;
+  #timeoutMs;
 
-  constructor(http) {
+  constructor(http, { nameTimeoutMs = GeocodingService.NAME_TIMEOUT_MS } = {}) {
     this.#http = http;
+    this.#timeoutMs = nameTimeoutMs;
   }
 
   static url(name, count) {
     return `https://geocoding-api.open-meteo.com/v1/search?count=${count}&language=en`
       + `&name=${encodeURIComponent(name)}`;
+  }
+
+  // Open-Meteo has no reverse geocoding. BigDataCloud's client endpoint is free, needs no key,
+  // and is meant to be called from the browser.
+  static reverseUrl(latitude, longitude) {
+    return 'https://api.bigdatacloud.net/data/reverse-geocode-client'
+      + `?latitude=${latitude}&longitude=${longitude}&localityLanguage=en`;
+  }
+
+  // The same place with its city, region, and country filled in. The coordinates stay exact, so
+  // the weather is still for where the user is. If the lookup fails or is slow, the place comes
+  // back unchanged, because a name isn't worth holding up the weather for.
+  async nameFor(location) {
+    let timer;
+    const timeout = new Promise((resolve) => { timer = setTimeout(resolve, this.#timeoutMs, null); });
+    try {
+      const data = await Promise.race([
+        this.#http.getJSON(GeocodingService.reverseUrl(location.latitude, location.longitude)),
+        timeout,
+      ]);
+      const name = data?.city || data?.locality;
+      if (!name) return location;
+      const countryCode = data.countryCode || null;
+      return new Location({
+        name,
+        region: data.principalSubdivision || null,
+        country: (countryCode && countryNames.of(countryCode)) || data.countryName || null,
+        countryCode,
+        latitude: location.latitude,
+        longitude: location.longitude,
+      });
+    } catch {
+      return location;
+    } finally {
+      clearTimeout(timer);
+    }
   }
 
   // Up to `count` matching places, best match first. Results without valid coordinates are

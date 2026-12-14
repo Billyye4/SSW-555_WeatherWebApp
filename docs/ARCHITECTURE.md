@@ -241,20 +241,21 @@ Fields: `id` (the NWS alert id, or `forecast:<locationId>:<rule>:<date>` for rul
 | `constructor(fetchFn = globalThis.fetch)` | |
 | `getJSON(url, headers = {})` | Throws "Network error…" when fetch fails, and "Weather service is unavailable…" on a non-2xx status. Same messages as the scaffold. |
 
-#### `GeocodingService` (US-05)
+#### `GeocodingService` (US-04, US-05)
 
 | Method | Description |
 |--------|-------------|
-| `constructor(http)` | |
+| `constructor(http, { nameTimeoutMs = 4000 } = {})` | |
 | `searchMany(name, count = 5)` → `Location[]` | `geocoding-api.open-meteo.com/v1/search?count=…&language=en&name=…`, best match first. Skips results without valid coordinates and lists places with the same id once. Understands `"City, State, Country"`: it searches the city name (Open-Meteo matches names only) and moves results whose state, country, or country code match the rest to the front. Throws `Type a city name to search.` for an empty name and `No city found for "<name>".` when nothing matches. |
 | `search(name)` → `Location` | The best match only (`searchMany(name, 1)`). |
+| `nameFor(location)` → `Location` | US-04: the same coordinates with the city, region, and country filled in, from BigDataCloud's reverse geocoding (`city`, or `locality` when there's no city). The country name comes from the country code through `Intl.DisplayNames`, so it matches Open-Meteo's short names ("United Kingdom"). Never throws: if the lookup fails, finds no name, or takes over 4 s, it returns `location` unchanged. |
 
 #### `LocationService` (US-04)
 
 | Method | Description |
 |--------|-------------|
 | `constructor(geolocation = globalThis.navigator?.geolocation)` | |
-| `getCurrentPosition()` → `Location` | Wraps `geolocation.getCurrentPosition` in a Promise (10 s timeout; a position up to 10 minutes old is reused). Returns a `Location` named "Your location" with no country, since Open-Meteo has no reverse geocoding. Rejects with an `Error` whose `code` is `denied`, `unavailable`, `timeout`, or `unsupported`, and whose message a user can read, such as "Location access was denied." |
+| `getCurrentPosition()` → `Location` | Wraps `geolocation.getCurrentPosition` in a Promise (10 s timeout; a position up to 10 minutes old is reused). Returns a `Location` named "Your location" with no country; `App` then names it with `GeocodingService.nameFor()`. Rejects with an `Error` whose `code` is `denied`, `unavailable`, `timeout`, or `unsupported`, and whose message a user can read, such as "Location access was denied." |
 
 #### `WeatherService` (US-01, 02, 03, 08, 09, 10, 12)
 
@@ -420,7 +421,7 @@ Views get callbacks (`onSearch`, `onChange`, …) from `App`, and never call ser
 | `HistoryView` | `#history` | `report.history()`, `report.trendVsLastWeek()`, `unit` | — | US-10 |
 | `SunView` | `#sun` | `report.sunTimesOn()`, `report.daylightRemainingMinutes()` | — | US-12 |
 | `PollenView` | `#pollen` | `PollenReport \| null` | — | US-11 |
-| `AlertBanner` | `#alerts` | `[{ location, alerts, isCurrent }]`: the current location first, then each saved one | `onSelectLocation(location)` | US-07 |
+| `AlertBanner` | `#alerts` | `[{ location, alerts, isCurrent }]`: the current location first, then each saved one. The current one's `alerts` is `undefined` while checking and `null` if the check failed. While a place is on screen the card stays visible and says "Checking for alerts…", "No active alerts for <place>.", or "Couldn't check…" (`AlertBanner.summary()`). | `onSelectLocation(location)` | US-07 |
 
 #### `AlertNotifier` (`src/ui/AlertNotifier.js`, US-07)
 Browser notifications for new alerts on saved locations. They only work while the app is open in a tab, since there's no backend to push them.
@@ -455,6 +456,7 @@ classDiagram
   class GeocodingService {
     +searchMany(name, count) Location[]
     +search(name) Location
+    +nameFor(location) Location
   }
   class LocationService {
     +getCurrentPosition() Location
@@ -607,7 +609,7 @@ sequenceDiagram
 | US-01 | Current temp in °F or °C | `WeatherReport.current`, `Units`, `PreferencesStore`, `UnitToggle`, `CurrentWeatherView` | `current.temperature_2m`, `apparent_temperature` |
 | US-02 | Hourly forecast | `WeatherReport.nextHours()`, `HourlyView` | `hourly.*` |
 | US-03 | Weekly forecast | `WeatherReport.week()`, `WeeklyView` | `daily.temperature_2m_max/min`, `weather_code` |
-| US-04 | Weather where I am | `LocationService`, `App.init()`, `SearchBar` | Browser Geolocation API |
+| US-04 | Weather where I am | `LocationService`, `GeocodingService.nameFor()`, `App.init()`, `SearchBar` | Browser Geolocation API, BigDataCloud reverse geocoding |
 | US-05 | Search a city | `GeocodingService`, `Location`, `SearchBar`, `OtherMatchesView`, `StatusView` | Open-Meteo geocoding |
 | US-06 | Saved favorites | `FavoritesStore`, `LocalStore`, `FavoritesView`, `App.toggleFavorite()` | `localStorage` |
 | US-07 | Severe alerts for saved locations | `AlertService`, `NwsAlertProvider`, `RuleAlertProvider`, `Alert`, `AlertBanner`, `App.refreshFavoriteAlerts()` | NWS `alerts/active`; `daily.weather_code`, `wind_gusts_10m_max`, `temperature_2m_max/min` |
@@ -623,7 +625,8 @@ sequenceDiagram
 | API | Endpoint | Used by | Limits |
 |-----|----------|---------|--------|
 | Open-Meteo Forecast | `https://api.open-meteo.com/v1/forecast` | `WeatherService` | No key. Forecasts go up to 16 days ahead, and history comes from `past_days` (we use 7). Free tier is for non-commercial use with fair-use rate limits. |
-| Open-Meteo Geocoding | `https://geocoding-api.open-meteo.com/v1/search` | `GeocodingService` | No key. No reverse geocoding, so geolocated places are named "Your location". |
+| Open-Meteo Geocoding | `https://geocoding-api.open-meteo.com/v1/search` | `GeocodingService` | No key. Search only, no reverse geocoding. |
+| BigDataCloud Reverse Geocoding | `https://api.bigdatacloud.net/data/reverse-geocode-client` | `GeocodingService.nameFor()` | No key. Free client-side endpoint: call it from the browser with the device's own coordinates, not from a server. If it fails, the place stays "Your location". |
 | Open-Meteo Air Quality | `https://air-quality-api.open-meteo.com/v1/air-quality` | `AirQualityService` | No key. **Pollen is Europe only**, and other regions return `null`. |
 | NWS Alerts | `https://api.weather.gov/alerts/active?point=lat,lon` | `NwsAlertProvider` | No key. **US only**: other points return HTTP 400. |
 
